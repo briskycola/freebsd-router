@@ -1,0 +1,12 @@
+[project]
+name = "router-setup"
+version = "0.1.0"
+description = "Set up a FreeBSD machine as a router"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
