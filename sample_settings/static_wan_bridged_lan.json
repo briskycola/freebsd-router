@@ -1,0 +1,41 @@
+{
+  "hostname": "router",
+  "wan": {
+    "interface": "em0",
+    "ipv4": {
+      "mode": "static",
+      "address": "203.0.113.10/24",
+      "gateway": "203.0.113.1"
+    },
+    "ipv6": {
+      "mode": "static",
+      "address": "2001:db8::10/64",
+      "gateway": "fe80::1"
+    }
+  },
+  "lans": [
+    {
+      "name": "Home",
+      "ports": ["em1", "em2"],
+      "bridge": "bridge0",
+      "ipv4": "192.168.10.1/24",
+      "ipv6": "fd12:3456:789a::1/64",
+      "dhcp": {
+        "first": "192.168.10.100",
+        "last": "192.168.10.200",
+        "lease_hours": 24
+      },
+      "allow_ssh": true,
+      "allow_other_lans": true
+    },
+    {
+      "name": "Guest",
+      "ports": ["em3"],
+      "ipv4": "192.168.20.1/24",
+      "dhcp": { "first": "192.168.20.100", "last": "192.168.20.200" }
+    }
+  ],
+  "dns": {
+    "servers": ["1.1.1.1", "1.0.0.1"]
+  }
+}

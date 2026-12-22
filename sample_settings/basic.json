@@ -1,0 +1,21 @@
+{
+  "hostname": "router",
+  "wan": {
+    "interface": "em0",
+    "ipv4": { "mode": "dhcp" },
+    "ipv6": { "mode": "slaac" }
+  },
+  "lans": [
+    {
+      "name": "Home",
+      "ports": ["em1"],
+      "ipv4": "192.168.10.1/24",
+      "ipv6": "fd12:3456:789a::1/64",
+      "dhcp": { "first": "192.168.10.100", "last": "192.168.10.200" },
+      "allow_ssh": true
+    }
+  ],
+  "dns": {
+    "servers": ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"]
+  }
+}
