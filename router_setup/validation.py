@@ -44,6 +44,11 @@ LONGEST_LAN_IPV4_PREFIX = 30
 MAX_HOSTNAME_LENGTH = 253
 HOSTNAME_LABEL = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
+# These names end up in system configuration files, so characters with a special
+# meaning there, such as quotes and line breaks, are not allowed.
+INTERFACE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+LAN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]*")
+
 # FreeBSD creates a bridge when it sees an interface named "bridge" and a number.
 # Handbook: https://docs.freebsd.org/en/books/handbook/advanced-networking/#network-bridging
 BRIDGE_NAME = re.compile(r"bridge[0-9]+")
@@ -99,6 +104,8 @@ def validate_wan(wan: WanSettings) -> list[str]:
     problems = []
     if not wan.interface:
         problems.append("Choose a WAN interface.")
+    elif not INTERFACE_NAME.fullmatch(wan.interface):
+        problems.append(f"{wan.interface!r} is not a valid interface name.")
 
     if wan.ipv4_mode is Ipv4Mode.STATIC:
         if wan.ipv4_static is None:
@@ -117,7 +124,8 @@ def validate_wan(wan: WanSettings) -> list[str]:
 
 def validate_lan(lan: LanSettings) -> list[str]:
     """Check one LAN on its own, without looking at the other networks."""
-    problems = _validate_lan_ports(lan)
+    problems = _validate_lan_name(lan.name)
+    problems += _validate_lan_ports(lan)
     problems += _validate_lan_ipv4(lan)
     if lan.ipv6 is not None:
         problems += _validate_lan_ipv6(lan.name, lan.ipv6)
@@ -163,9 +171,21 @@ def _validate_static_address(static: StaticIpv4 | StaticIpv6) -> list[str]:
     return problems
 
 
+def _validate_lan_name(name: str) -> list[str]:
+    if LAN_NAME.fullmatch(name):
+        return []
+    return [
+        f"LAN name {name!r} may only contain letters, numbers, spaces, "
+        "hyphens and underscores."
+    ]
+
+
 def _validate_lan_ports(lan: LanSettings) -> list[str]:
     if not lan.ports:
         return [f"{lan.name}: choose at least one port."]
+    for port in lan.ports:
+        if not INTERFACE_NAME.fullmatch(port):
+            return [f"{lan.name}: {port!r} is not a valid interface name."]
     if len(lan.ports) > 1 and lan.bridge is None:
         return [f"{lan.name}: several ports must be joined with a bridge."]
     if lan.bridge is not None and not BRIDGE_NAME.fullmatch(lan.bridge):

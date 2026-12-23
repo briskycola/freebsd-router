@@ -75,6 +75,10 @@ class WanTests(ValidationTestCase):
     def test_interface_is_required(self):
         self.assert_problem(validate_wan(WanSettings("")), "WAN interface")
 
+    def test_interface_name_must_be_valid(self):
+        wan = WanSettings('em0"\nx="')
+        self.assert_problem(validate_wan(wan), "not a valid interface name")
+
     def test_static_mode_needs_an_address(self):
         ipv4 = WanSettings("em0", ipv4_mode=Ipv4Mode.STATIC)
         ipv6 = WanSettings("em0", ipv6_mode=Ipv6Mode.STATIC)
@@ -107,6 +111,9 @@ class LanTests(ValidationTestCase):
     def test_invalid_lans(self):
         cases = {
             "at least one port": replace(HOME, ports=()),
+            "not a valid interface name": replace(HOME, ports=("em1 up",)),
+            "LAN name ''": replace(HOME, name=""),
+            "LAN name 'a": replace(HOME, name="a\nserver=192.0.2.1"),
             "joined with a bridge": replace(GUEST, bridge=None),
             "must look like bridge0": replace(GUEST, bridge="home"),
             "not a private network": replace(
