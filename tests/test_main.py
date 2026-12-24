@@ -37,6 +37,8 @@ class MainTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertIn("# LAN: Guest\nsysrc cloned_interfaces+=bridge0\n", output)
         self.assertIn("sysrc 'ifconfig_em1=inet 192.168.10.1/24'\n", output)
+        self.assertIn("/usr/local/etc/dnsmasq.conf", output)
+        self.assertIn("interface=em1\n", output)
 
     def test_dry_run_reports_problems(self):
         save_settings(replace(ROUTER, lans=()), self.path)
