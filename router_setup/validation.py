@@ -172,6 +172,8 @@ def _validate_static_address(static: StaticIpv4 | StaticIpv6) -> list[str]:
 
 
 def _validate_lan_name(name: str) -> list[str]:
+    if name.lower() == "wan":
+        return ["Choose another LAN name. That one is reserved for the WAN."]
     if LAN_NAME.fullmatch(name):
         return []
     return [
@@ -276,13 +278,16 @@ def _check_names_are_unique(settings: RouterSettings) -> list[str]:
     for lan in settings.lans:
         ports += lan.ports
     bridges = [lan.bridge for lan in settings.lans if lan.bridge is not None]
-    lan_names = [lan.name for lan in settings.lans]
+    # Compare the short names, because each LAN's firewall rules are named after it.
+    lan_names = [lan.short_name for lan in settings.lans]
 
     problems = [
         f"Interface {name} is used more than once." for name in _repeated(ports)
     ]
     problems += [f"{name} is used by more than one LAN." for name in _repeated(bridges)]
-    problems += [f"More than one LAN is named {name}." for name in _repeated(lan_names)]
+    problems += [
+        f"The LAN name {name} is used more than once." for name in _repeated(lan_names)
+    ]
     return problems
 
 

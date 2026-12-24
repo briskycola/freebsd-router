@@ -113,6 +113,7 @@ class LanTests(ValidationTestCase):
             "at least one port": replace(HOME, ports=()),
             "not a valid interface name": replace(HOME, ports=("em1 up",)),
             "LAN name ''": replace(HOME, name=""),
+            "reserved for the WAN": replace(HOME, name="Wan"),
             "LAN name 'a": replace(HOME, name="a\nserver=192.0.2.1"),
             "joined with a bridge": replace(GUEST, bridge=None),
             "must look like bridge0": replace(GUEST, bridge="home"),
@@ -184,8 +185,10 @@ class RouterTests(ValidationTestCase):
         self.assert_problem(validate_settings(router), "bridge0 is used by more")
 
     def test_lan_names_must_be_unique(self):
-        router = replace(ROUTER, lans=(HOME, replace(GUEST, name="Home")))
-        self.assert_problem(validate_settings(router), "named Home")
+        for name in ("Home", "HOME"):
+            with self.subTest(name=name):
+                router = replace(ROUTER, lans=(HOME, replace(GUEST, name=name)))
+                self.assert_problem(validate_settings(router), "name home is used")
 
     def test_lans_cannot_overlap(self):
         ipv4 = replace(GUEST, ipv4=IPv4Interface("192.168.10.2/16"), dhcp=None)

@@ -4,6 +4,7 @@ These classes only hold data. Checking that the data makes sense is the job of
 validation.py, and turning it into FreeBSD configuration happens elsewhere.
 """
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from ipaddress import IPv4Address, IPv4Interface, IPv6Address, IPv6Interface
@@ -95,6 +96,11 @@ class LanSettings:
         """The interface that holds this LAN's IP addresses."""
         # Handbook: https://docs.freebsd.org/en/books/handbook/advanced-networking/#network-bridging
         return self.bridge or self.ports[0]
+
+    @property
+    def short_name(self) -> str:
+        """The name for use in file names and firewall rules: LAN 1 is lan_1."""
+        return re.sub(r"[^a-z0-9]+", "_", self.name.lower())
 
 
 @dataclass(frozen=True)
