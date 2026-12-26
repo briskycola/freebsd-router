@@ -247,13 +247,15 @@ def _validate_dhcp_range(
 
 def _check_isp_dns_available(settings: RouterSettings) -> list[str]:
     """ISP DNS servers are only announced when the WAN is set up automatically."""
+    # DHCPv6 is not enough, because dhcp6c does not pass DNS servers on to the rest
+    # of the system by itself.
     wan = settings.wan
-    is_automatic = wan.ipv4_mode is Ipv4Mode.DHCP or wan.ipv6_mode in (
-        Ipv6Mode.SLAAC,
-        Ipv6Mode.DHCPV6,
-    )
-    if settings.dns.use_isp and not is_automatic:
-        return ["ISP DNS needs an automatic WAN. Enter the ISP's servers instead."]
+    is_announced = wan.ipv4_mode is Ipv4Mode.DHCP or wan.ipv6_mode is Ipv6Mode.SLAAC
+    if settings.dns.use_isp and not is_announced:
+        return [
+            "ISP DNS needs a WAN that uses DHCP or SLAAC. "
+            "Enter the ISP's servers instead."
+        ]
     return []
 
 

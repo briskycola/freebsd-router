@@ -206,21 +206,19 @@ class RouterTests(ValidationTestCase):
         router = replace(ROUTER, wan=wan)
         self.assert_problem(validate_settings(router), "WAN and Guest")
 
-    def test_isp_dns_needs_an_automatic_wan(self):
+    def test_isp_dns_needs_a_wan_that_announces_it(self):
         static = StaticIpv4(
             IPv4Interface("203.0.113.10/24"), IPv4Address("203.0.113.1")
         )
-        wan = WanSettings(
-            "em0",
-            ipv4_mode=Ipv4Mode.STATIC,
-            ipv6_mode=Ipv6Mode.OFF,
-            ipv4_static=static,
-        )
         router = replace(ROUTER, dns=DnsSettings(use_isp=True))
         self.assertEqual(validate_settings(router), [])
-        self.assert_problem(
-            validate_settings(replace(router, wan=wan)), "automatic WAN"
-        )
+
+        for ipv6_mode in (Ipv6Mode.OFF, Ipv6Mode.DHCPV6):
+            with self.subTest(ipv6_mode=ipv6_mode):
+                wan = WanSettings("em0", Ipv4Mode.STATIC, ipv6_mode, static)
+                self.assert_problem(
+                    validate_settings(replace(router, wan=wan)), "DHCP or SLAAC"
+                )
 
     def test_dns_server_cannot_be_the_router(self):
         dns = DnsSettings(servers=(ip_address("192.168.10.1"),))
