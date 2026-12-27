@@ -65,12 +65,23 @@ def validate_settings(settings: RouterSettings) -> list[str]:
     for lan in settings.lans:
         problems += validate_lan(lan)
 
-    problems += validate_dns(settings.dns)
-    problems += _check_isp_dns_available(settings)
-    problems += _check_dns_is_not_router(settings)
-    problems += _check_names_are_unique(settings)
-    problems += _check_networks_do_not_overlap(settings)
+    problems += validate_dns_choice(settings)
+    problems += validate_lans_together(settings)
     return problems
+
+
+def validate_dns_choice(settings: RouterSettings) -> list[str]:
+    """Check the DNS servers and that they work with the rest of the settings."""
+    return (
+        validate_dns(settings.dns)
+        + _check_isp_dns_available(settings)
+        + _check_dns_is_not_router(settings)
+    )
+
+
+def validate_lans_together(settings: RouterSettings) -> list[str]:
+    """Check that the LANs do not clash with each other or with the WAN."""
+    return _check_names_are_unique(settings) + _check_networks_do_not_overlap(settings)
 
 
 def validate_interfaces_exist(
