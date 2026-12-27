@@ -1,4 +1,4 @@
-"""Look at the machine we are running on without changing anything."""
+"""Run system commands and find out about the machine we are running on."""
 
 import os
 import platform
@@ -39,7 +39,15 @@ def run_command(*command: str) -> str:
     # The command is a list of words and never goes through a shell, so special
     # characters in the user's settings cannot run other commands.
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=True,
+            # The user cannot see questions from the command, so never wait for an
+            # answer to one.
+            stdin=subprocess.DEVNULL,
+        )
     except FileNotFoundError as error:
         raise CommandError(f"Command not found: {command[0]}") from error
     except subprocess.CalledProcessError as error:
