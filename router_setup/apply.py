@@ -35,6 +35,7 @@ def apply_plan(plan: Plan, backup_root: Path = BACKUP_ROOT) -> Path:
     install_packages(plan.packages)
 
     print("Checking the new configuration files...")
+    load_firewall_module()
     check_files(plan.files)
 
     backup = create_backup(plan.changed_files, backup_root)
@@ -76,6 +77,14 @@ def is_installed(package: str) -> bool:
     except CommandError:
         return False
     return True
+
+
+def load_firewall_module() -> None:
+    """Load PF into the kernel, which pfctl needs even to check a file."""
+    # This does not turn the firewall on, so no traffic is blocked yet. The -n skips
+    # loading if PF is already there.
+    # Handbook: https://docs.freebsd.org/en/books/handbook/firewalls/#_enabling_pf
+    run_command("kldload", "-n", "pf")
 
 
 def check_files(files: dict[str, str]) -> None:

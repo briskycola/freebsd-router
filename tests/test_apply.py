@@ -84,15 +84,16 @@ class ApplyPlanTests(ApplyTestCase):
 
     def test_steps_happen_in_a_safe_order(self):
         self.apply()
+        known_steps = {"install", "kldload", "pfctl", "sysrc"}
         steps = [
-            next(word for word in command if word in {"install", "pfctl", "sysrc"})
+            next(word for word in command if word in known_steps)
             for command in self.system.commands
             if "info" not in command
         ]
-        self.assertEqual(steps, ["install", "pfctl", "sysrc", "sysrc"])
+        self.assertEqual(steps, ["install", "kldload", "pfctl", "sysrc", "sysrc"])
 
     def test_early_failures_change_nothing(self):
-        for step in ("install", "pfctl"):
+        for step in ("install", "kldload", "pfctl"):
             with self.subTest(step):
                 self.system.fail_on = step
                 with self.assertRaises(CommandError):
