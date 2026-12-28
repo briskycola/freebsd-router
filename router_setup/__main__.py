@@ -1,4 +1,8 @@
-"""Entry point: python3 -m router_setup"""
+"""Entry point: python3 -m router_setup
+
+Without options, this shows the setup screens. The options do the same work with
+settings from a file.
+"""
 
 import argparse
 import sys
@@ -6,6 +10,7 @@ from pathlib import Path
 
 from router_setup.apply import apply_plan, reboot
 from router_setup.backup import BackupError, find_latest_backup, restore_backup
+from router_setup.dialog import Dialog, DialogError
 from router_setup.plan import Plan, build_plan, format_plan
 from router_setup.settings import RouterSettings
 from router_setup.settings_file import SettingsFileError, load_settings
@@ -15,6 +20,7 @@ from router_setup.system import (
     check_system,
     list_network_interfaces,
 )
+from router_setup.tui import DEFAULT_SETTINGS, SetupScreens
 from router_setup.validation import validate_interfaces_exist, validate_settings
 
 
@@ -30,8 +36,8 @@ def main(arguments: list[str] | None = None) -> int:
     needs_settings = options.dry_run or options.apply
     if needs_settings and options.settings is None:
         parser.error("--dry-run and --apply need --settings FILE")
-    if options.settings is not None and not needs_settings:
-        parser.error("--settings needs --dry-run or --apply")
+    if options.settings is not None and (options.restore or options.list_ports):
+        parser.error("--settings does not work with this option")
 
     try:
         if options.dry_run:
@@ -40,14 +46,17 @@ def main(arguments: list[str] | None = None) -> int:
             apply_settings(options.settings)
         elif options.restore:
             restore_latest_backup()
-        else:
+        elif options.list_ports:
             show_interfaces()
+        else:
+            show_setup_screens(options.settings)
     except KeyboardInterrupt:
         print("\nStopped.", file=sys.stderr)
         return 1
     except (
         BackupError,
         CommandError,
+        DialogError,
         OSError,
         SettingsError,
         SettingsFileError,
@@ -63,10 +72,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="router_setup",
         description="Set up a FreeBSD machine as a router. "
-        "Without options, list this machine's network ports.",
+        "Without options, show the setup screens.",
     )
     parser.add_argument(
-        "--settings", type=Path, metavar="FILE", help="JSON file with router settings"
+        "--settings",
+        type=Path,
+        metavar="FILE",
+        help="JSON file with router settings to start from",
     )
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument(
@@ -80,9 +92,34 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_argument(
         "--restore",
         action="store_true",
-        help="put back the files from before the last --apply",
+        help="put back the files from before the last setup",
+    )
+    actions.add_argument(
+        "--list-ports",
+        action="store_true",
+        help="list this machine's network ports",
     )
     return parser
+
+
+def show_setup_screens(settings_path: Path | None) -> None:
+    """Ask for all settings and set up this machine."""
+    check_system()
+    if not sys.stdin.isatty():
+        raise DialogError("The setup screens need a terminal.")
+
+    start = DEFAULT_SETTINGS if settings_path is None else load_settings(settings_path)
+    interfaces = list_network_interfaces()
+    if len(interfaces) < 2:
+        raise SystemCheckError("A router needs at least two network ports.")
+
+    dialog = Dialog()
+    settings = SetupScreens(dialog, interfaces).run(start)
+    dialog.clear()
+    if settings is None:
+        print("Nothing was changed.")
+        return
+    carry_out(build_plan(settings))
 
 
 def show_dry_run(settings_path: Path) -> None:
@@ -107,6 +144,11 @@ def apply_settings(settings_path: Path) -> None:
         print("Nothing was changed.")
         return
 
+    carry_out(plan)
+
+
+def carry_out(plan: Plan) -> None:
+    """Apply a plan that the user has confirmed."""
     apply_plan(plan)
     print("Done. To undo this, run the program with --restore.")
     offer_reboot()

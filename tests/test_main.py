@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from router_setup import __main__ as program
+from router_setup.plan import build_plan
 from router_setup.settings_file import save_settings
 from router_setup.system import NetworkInterface, SystemCheckError
 from tests.examples import ROUTER
@@ -51,8 +52,36 @@ class MainTests(unittest.TestCase):
     def apply(self, *answers):
         return self.run_main("--apply", "--settings", str(self.path), answers=answers)
 
-    def test_interfaces_are_listed_by_default(self):
-        exit_code, output, _ = self.run_main()
+    def test_setup_screens_are_shown_by_default(self):
+        self.replace("Dialog")
+        screens = self.replace("SetupScreens").return_value
+        self.replace("sys").stdin.isatty.return_value = True
+
+        screens.run.return_value = None
+        _, output, _ = self.run_main()
+        self.assertIn("Nothing was changed.", output)
+        self.apply_plan.assert_not_called()
+
+        screens.run.return_value = ROUTER
+        self.run_main("--settings", str(self.path))
+        screens.run.assert_called_with(ROUTER)
+        self.apply_plan.assert_called_once_with(build_plan(ROUTER))
+
+    def test_setup_screens_need_a_terminal(self):
+        with patch("sys.stdin", io.StringIO()):
+            exit_code, _, errors = self.run_main()
+        self.assertEqual(exit_code, 1)
+        self.assertIn("need a terminal", errors)
+
+    def test_setup_screens_need_two_ports(self):
+        self.replace("sys").stdin.isatty.return_value = True
+        self.replace("SetupScreens")
+        del program.list_network_interfaces.return_value[1:]
+        self.assertEqual(self.run_main()[0], 1)
+        program.SetupScreens.assert_not_called()
+
+    def test_ports_are_listed(self):
+        exit_code, output, _ = self.run_main("--list-ports")
         self.assertEqual(exit_code, 0)
         self.assertIn("em0        00:11:22:33:44:55  active\n", output)
 
@@ -125,7 +154,7 @@ class MainTests(unittest.TestCase):
         for arguments in (
             ["--dry-run"],
             ["--apply"],
-            ["--settings", "router.json"],
+            ["--restore", "--settings", "router.json"],
             ["--dry-run", "--apply", "--settings", "router.json"],
         ):
             with self.subTest(arguments=arguments):
